@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+from . import schemas
+from .config import get_settings
+from .database import Base, SessionLocal, engine, get_db
+from .dependencies import get_current_admin
+from .models import User, UserRole
+from .routers import admin, auth, doctor, reception
+from .security import get_password_hash
+
+settings = get_settings()
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title=settings.app_name, debug=settings.debug)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth.router)
+app.include_router(admin.router)
+app.include_router(reception.router)
+app.include_router(doctor.router)
+
+
+@app.on_event("startup")
+def create_initial_admin():
+    db = SessionLocal()
+    try:
+        seed_initial_admin(db)
+    finally:
+        db.close()
+
+
+def seed_initial_admin(db: Session):
+    admin_user = db.query(User).filter(User.email == settings.initial_admin_email).first()
+    if not admin_user:
+        admin_user = User(
+            email=settings.initial_admin_email,
+            full_name="Clinic Admin",
+            hashed_password=get_password_hash(settings.initial_admin_password),
+            role=UserRole.ADMIN,
+            is_active=True,
+            is_approved=True,
+        )
+        db.add(admin_user)
+        db.commit()
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+@app.get("/admin/users", response_model=list[schemas.UserRead])
+def list_users(db: Session = Depends(get_db), _: User = Depends(get_current_admin)):
+    return [schemas.UserRead.model_validate(user) for user in db.query(User).all()]
