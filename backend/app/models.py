@@ -21,7 +21,7 @@ from .database import Base
 
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
-    DOCTOR = "doctor"
+    ROOM_STAFF = "room_staff"
     RECEPTION = "reception"
 
 
@@ -45,20 +45,16 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    doctor_profile = relationship("DoctorProfile", back_populates="user", uselist=False)
 
-
-class DoctorProfile(Base):
-    __tablename__ = "doctor_profiles"
+class Room(Base):
+    __tablename__ = "rooms"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    specialty = Column(String(255), nullable=True)
+    room_number = Column(Integer, nullable=False, unique=True, index=True)
     is_available = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    user = relationship("User", back_populates="doctor_profile")
-    visits = relationship("Visit", back_populates="doctor")
+    visits = relationship("Visit", back_populates="room")
 
 
 class Patient(Base):
@@ -77,11 +73,11 @@ class Patient(Base):
 class Visit(Base):
     __tablename__ = "visits"
     __table_args__ = (
-        UniqueConstraint("doctor_id", "token_date", "token_number", name="uq_doctor_token_per_day"),
+        UniqueConstraint("token_date", "token_number", name="uq_global_token_per_day"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
-    doctor_id = Column(Integer, ForeignKey("doctor_profiles.id"), nullable=False)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
     patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False)
     status = Column(Enum(VisitStatus), default=VisitStatus.WAITING, index=True)
     token_number = Column(Integer, nullable=False)
@@ -89,5 +85,5 @@ class Visit(Base):
     registered_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    doctor = relationship("DoctorProfile", back_populates="visits")
+    room = relationship("Room", back_populates="visits")
     patient = relationship("Patient", back_populates="visits")

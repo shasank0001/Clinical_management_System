@@ -8,8 +8,8 @@ from . import schemas
 from .config import get_settings
 from .database import Base, SessionLocal, engine, get_db
 from .dependencies import get_current_admin
-from .models import User, UserRole
-from .routers import admin, auth, doctor, reception
+from .models import Room, User, UserRole
+from .routers import admin, auth, queue, reception, room
 from .security import get_password_hash
 
 settings = get_settings()
@@ -29,14 +29,16 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(reception.router)
-app.include_router(doctor.router)
+app.include_router(room.router)
+app.include_router(queue.router)
 
 
 @app.on_event("startup")
-def create_initial_admin():
+def create_initial_data():
     db = SessionLocal()
     try:
         seed_initial_admin(db)
+        seed_rooms(db)
     finally:
         db.close()
 
@@ -54,6 +56,16 @@ def seed_initial_admin(db: Session):
         )
         db.add(admin_user)
         db.commit()
+
+
+def seed_rooms(db: Session):
+    """Create 8 fixed rooms if they don't exist"""
+    for room_number in range(1, 9):
+        existing_room = db.query(Room).filter(Room.room_number == room_number).first()
+        if not existing_room:
+            room = Room(room_number=room_number, is_available=True)
+            db.add(room)
+    db.commit()
 
 
 @app.get("/health")

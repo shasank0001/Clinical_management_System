@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     initial_admin_email: str = "admin@clinic.com"
     initial_admin_password: str = "admin123"
 
+    # Data retention settings (in days)
+    visit_retention_days: int = 365  # Keep visit records for 1 year
+    user_session_retention_days: int = 30  # Keep inactive user sessions for 30 days
+    audit_log_retention_days: int = 90  # Keep audit logs for 90 days
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 

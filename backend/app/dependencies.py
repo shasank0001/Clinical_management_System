@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import DoctorProfile, User, UserRole
+from .models import User, UserRole
 from .schemas import TokenPayload
 from .security import decode_token
 
@@ -68,18 +68,8 @@ def get_current_admin(current_user: User = Depends(require_role(UserRole.ADMIN))
     return current_user
 
 
-def get_current_doctor(
-    current_user: User = Depends(require_role(UserRole.DOCTOR)),
-    db: Session = Depends(get_db),
-) -> DoctorProfile:
-    doctor_profile = (
-        db.query(DoctorProfile)
-        .filter(DoctorProfile.user_id == current_user.id)
-        .first()
-    )
-    if not doctor_profile:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Doctor profile not found")
-    return doctor_profile
+def get_current_room_staff(current_user: User = Depends(require_role(UserRole.ROOM_STAFF))) -> User:
+    return current_user
 
 
 def get_current_reception(current_user: User = Depends(require_role(UserRole.RECEPTION))) -> User:

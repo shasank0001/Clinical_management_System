@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import enum
 from datetime import date, datetime
 from typing import Optional
 
@@ -31,7 +32,6 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=6)
     full_name: str
     role: UserRole
-    specialty: Optional[str] = None
 
 
 class UserRead(UserBase):
@@ -51,7 +51,7 @@ class PatientCreate(BaseModel):
     phone: str
     age: Optional[int] = None
     address: Optional[str] = None
-    doctor_id: Optional[int] = Field(default=None, description="Doctor profile ID")
+    room_id: Optional[int] = Field(default=None, description="Room ID (1-8)")
 
 
 class PatientRead(BaseModel):
@@ -67,7 +67,7 @@ class PatientRead(BaseModel):
 
 class VisitRead(BaseModel):
     id: int
-    doctor_id: int
+    room_id: int
     patient: PatientRead
     status: VisitStatus
     token_number: int
@@ -83,18 +83,36 @@ class VisitStatusUpdate(BaseModel):
     status: VisitStatus
 
 
-class DoctorAvailabilityUpdate(BaseModel):
+class RoomAvailabilityUpdate(BaseModel):
     is_available: bool
 
 
-class DoctorQueueSummary(BaseModel):
-    doctor_id: int
-    doctor_name: str
-    specialty: Optional[str]
+class RoomQueueSummary(BaseModel):
+    room_id: int
+    room_number: int
     is_available: bool
     current_patient: Optional[VisitRead] = None
     waiting_patients: list[VisitRead]
     completed_today: int
+
+
+class VisitEditRequest(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    age: Optional[int] = None
+    address: Optional[str] = None
+    room_id: Optional[int] = Field(default=None, description="Room ID (1-8)")
+
+
+class PatientHistoryResponse(BaseModel):
+    patient: Optional[PatientRead]
+    recent_visits: list[VisitRead]
+
+
+class VisitRegistrationResponse(BaseModel):
+    visit: VisitRead
+    is_existing_patient: bool
+    recent_visits: list[VisitRead]
 
 
 class ApprovalResponse(BaseModel):
@@ -106,3 +124,52 @@ class ApprovalResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ReportRange(str, enum.Enum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+
+
+class RoomReportSummary(BaseModel):
+    room_id: int
+    room_number: int
+    period_start: date
+    period_end: date
+    total_visits: int
+    patients_seen: int
+    no_shows: int
+    waiting: int
+    current: int
+
+
+class RoomReportDetail(BaseModel):
+    room_id: int
+    room_number: int
+    period_start: date
+    period_end: date
+    visits: list[VisitRead]
+    summary: RoomReportSummary
+
+
+class ExportFormat(str, enum.Enum):
+    CSV = "csv"
+    EXCEL = "excel"
+
+
+class UserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    full_name: Optional[str] = None
+    is_active: Optional[bool] = None
+    is_approved: Optional[bool] = None
+
+
+class RoomUpdate(BaseModel):
+    is_available: Optional[bool] = None
+
+
+class ReportExportRequest(BaseModel):
+    range: ReportRange
+    format: ExportFormat
+    room_id: Optional[int] = None

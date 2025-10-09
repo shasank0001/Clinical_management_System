@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..database import get_db
 from ..dependencies import get_current_active_user
-from ..models import DoctorProfile, User, UserRole
+from ..models import User, UserRole
 from ..security import create_access_token, get_password_hash, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -43,12 +43,6 @@ def register_user(payload: schemas.UserCreate, db: Session = Depends(get_db)):
         is_approved=False,
     )
     db.add(user)
-    db.flush()
-
-    if payload.role == UserRole.DOCTOR:
-        doctor_profile = DoctorProfile(user_id=user.id, specialty=payload.specialty or "General Medicine")
-        db.add(doctor_profile)
-
     db.commit()
     db.refresh(user)
     return schemas.UserRead.model_validate(user)

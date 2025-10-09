@@ -1,3 +1,3 @@
-from . import admin, auth, doctor, reception
+from . import admin, auth, queue, reception, room
 
-__all__ = ["admin", "auth", "doctor", "reception"]
+__all__ = ["admin", "auth", "queue", "reception", "room"]

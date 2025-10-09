@@ -1,106 +1,121 @@
 # Clinical Management System – Implementation Plan
 
 ## Current Frontend Snapshot
-- **Authentication UI:** Landing page offers a mock login form with hard-coded demo accounts. No real authentication, approval workflow, or session management exists yet.
-- **Reception View:** `PatientRegistration` component captures basic patient details and supports manual/auto doctor selection, but relies on static doctor data, random token generation, and has no persistence or validation beyond required fields.
-- **Doctor Dashboard:** `DoctorDashboard` displays a mock queue, allows marking patients as done/no-show, and toggling availability, though all actions update local state only and do not affect other views.
-- **Clinic Display:** `ClinicDisplay` renders a visually rich waiting-room screen but pulls from fixed mock data and doesn’t react to doctor or reception actions.
-- **Routing & Layout:** React Router is configured for `/` and fallback routes, and shared layout/toast utilities are in place. React Query is set up but unused because there are no API calls.
-- **Backend & Data Layer:** No FastAPI backend, SQLite schema, or API contracts currently exist.
+
+- **Authentication UI:** Fully wired to the FastAPI backend. Users authenticate against `/auth/login`, role approval is enforced, and the dashboard selection now depends on the authenticated role. (Remaining: persist tokens across reloads and add route guards.)
+- **Reception View:** `PatientRegistration` calls live `/reception` APIs, performs patient deduplication by phone, auto-assigns based on actual queue length, and refreshes queue data via React Query. Backend APIs for editing/cancelling visits and returning visit history are now available; UI wiring and polish for those flows is underway.
+- **Doctor Dashboard:** Now receives queue data in real time via the `/doctor/ws` WebSocket, supports availability toggles and patient status updates, and uses toasts for feedback. (Remaining: surface richer visit history/context and add lightweight offline handling.)
+- **Clinic Display:** Connected to the WebSocket feed at `/queue/ws` and reflects real-time queue changes, including current/next patients per doctor. (Remaining: audio/visual announcements and offline/fallback messaging.)
+- **Routing & Layout:** Core navigation, layout shell, and toast utilities are in place. (Remaining: introduce role-based route protection and session-aware redirects.)
+- **Backend & Data Layer:** FastAPI backend with SQLite, JWT auth, queue management, and admin reporting endpoints is implemented and already powering the UI. (Remaining: CSV/Excel export endpoints, advanced user management, and automated tests.)
 
 ## Requirement Coverage & Gaps
+
 ### Admin Role
-- _(Gaps)_ User onboarding, doctor approval workflow, profile management, and account lifecycle controls are absent.
-- _(Gaps)_ Reporting dashboards, filters (daily/weekly/monthly), and CSV/Excel export endpoints/UI have not been started.
-- _(Gaps)_ There is no admin UI shell or navigation to surface these capabilities.
+
+- ✅ Approval workflow is live: admins can view pending users and approve them.
+- ✅ Reporting dashboards show daily/weekly/monthly summaries and doctor-level visit details.
+- ⚠️ CSV/Excel export endpoints and advanced account lifecycle management (edit/deactivate) remain outstanding.
 
 ### Doctor Role
-- _(Partially Visual)_ Dashboard scaffolding exists, but it must be wired to live queue data scoped per doctor.
-- _(Gaps)_ Status changes (done/no-show, availability toggles) must update the central queue, trigger notifications to reception/clinic display, and persist to the database.
-- _(Gaps)_ Secure doctor authentication and approval gating are missing.
+
+- ✅ Secure login with approval gating, personal queue retrieval, availability toggles, and status transitions are implemented.
+- ✅ Queue updates are persisted and broadcast to other views.
+- ✅ Dashboard now streams updates over WebSocket with automatic reconnection.
+- ⚠️ Still need richer patient context/audit history and subtle offline cues.
 
 ### Reception / OPD Staff
-- _(Partially Visual)_ Registration form UI is present, but it lacks:
-  - Server-side validation, deduplication, and patient history retrieval.
-  - Deterministic token generation logic and collision handling.
-  - Manual/automatic doctor assignment backed by queue lengths from the database.
-  - Feedback loops to notify doctors and update the clinic display in real time.
+
+- ✅ Registration form hit live APIs, performs deduplication by phone, handles manual/automatic doctor assignment, and triggers queue refreshes.
+- ✅ Backend endpoints support editing/canceling registrations and exposing recent visit history.
+- ⚠️ Frontend UI needs finishing touches for the edit/cancel flows, clearer duplicate patient feedback, and inline history presentation.
 
 ### Clinic Display
-- _(Gaps)_ Must subscribe to live queue updates (WebSocket/SSE) to reflect current/next patients per doctor.
-- _(Gaps)_ Needs announcement triggers (visual and optional audio) when a doctor advances the queue.
-- _(Gaps)_ Requires configurable refresh/idle behaviour and resilience against data source outages.
+
+- ✅ Subscribes to live WebSocket updates and renders current/next patients per doctor.
+- ⚠️ Announcement cues, configurable idle states, and offline/health indicators remain to be implemented.
 
 ### Reports & Analytics
-- _(Gaps)_ FastAPI endpoints and SQL queries for visit aggregates by doctor/date range.
-- _(Gaps)_ Frontend reporting UI (filters, tables, charts) and CSV/Excel export pipeline.
-- _(Gaps)_ Data retention, pagination, and access control policies.
+
+- ✅ Aggregate endpoints and UI tables/charts are available for summaries and doctor drill-downs.
+- ⚠️ CSV/Excel export pipeline, pagination for large datasets, and retention policies are still pending.
 
 ### Cross-Cutting Concerns
-- No user management, password reset, or role-based routing guards.
-- No environment configuration, API clients, or error boundary handling.
-- No testing (unit/integration/e2e) or CI pipeline.
-- No deployment scripting or infrastructure documentation.
+
+- ✅ `.env` template, API client wrapper, and role-based FastAPI dependencies are in place.
+- ⚠️ Add role-based routing guards on the frontend, password reset flows, automated testing, and CI/deployment docs.
 
 ## Technical Deliverables Still Outstanding
-1. **Backend Foundation (FastAPI + SQLite):**
-   - Define data models: Users, Roles, Doctors, Patients, Visits, Tokens, Status History.
-   - Implement CRUD endpoints, authentication (JWT sessions, password hashing), and role approval flows.
-   - Seed data scripts and migrations.
 
-2. **Real-Time Queue Infrastructure:**
-   - Design queue state machine (waiting/current/done/no-show).
-   - Expose WebSocket/SSE endpoints to broadcast queue updates to doctors and clinic display.
-   - Ensure doctor availability toggles pause intake logic on the server.
+1. **Backend Enhancements:**
 
-3. **Reception Workflow Integration:**
-   - Wire registration form to backend API, including validation, token generation, and doctor assignment strategy.
-   - Provide feedback on duplicates and allow editing/canceling registrations.
+   - Extend admin APIs for account edits/deactivation and CSV/Excel exports.
+   - Harden queue logic (date-scoped auto-assignment, audit trails) and add unit tests.
+   - Introduce migrations/alembic scripting for future schema changes.
+2. **Real-Time Queue Improvements:**
 
-4. **Doctor Dashboard Logic:**
-   - Fetch doctor-specific queue, allow advancing the queue, and update availability via API mutations.
-   - Surface audit history and patient contact details with consent handling.
+   - ✅ Feed doctor dashboards via WebSocket/SSE (doctor-specific WebSocket implemented with reconnect logic).
+   - ⚠️ Add heartbeat/retry metrics and broader observability around broadcaster connections.
+3. **Reception Workflow Enhancements:**
 
+   - ✅ Support editing/canceling registrations and surfacing recent visit history (new FastAPI endpoints in place).
+   - ⚠️ Improve duplicate detection messaging and complete frontend UI for reassignment/edit flows.
+4. **Doctor Experience:**
+
+   - Surface patient context/history, notification cues when new patients enter the queue, and offline handling.
+   - Capture status change audits for reporting.
 5. **Admin Console:**
-   - Build UI for doctor approvals, user management, and system configuration.
-   - Implement reporting dashboards with filters and export buttons tied to backend endpoints.
 
+   - Finish CSV/Excel export actions and wire them to backend endpoints.
+   - Add broader user/profile management and clinic configuration settings.
 6. **Clinic Display Enhancements:**
-   - Subscribe to live data feed, show synchronized current/next tokens, and trigger announcements.
-   - Add fallback/offline state messaging.
 
-7. **Reporting & Export Services:**
-   - Implement aggregation queries (daily/weekly/monthly per doctor) and streaming CSV/Excel downloads.
-   - Create frontend tables/charts using cached React Query hooks.
+   - Implement audio/visual announcements, configurable idle messaging, and health indicators.
+   - Provide a fallback view when the real-time feed is unavailable.
+7. **Reporting & Analytics:**
 
+   - Introduce pagination/filters for large datasets and retention policies.
+   - Automate scheduled exports or email digests if required by stakeholders.
 8. **Quality & Ops:**
-   - Add automated tests (FastAPI unit tests, React component and integration tests).
-   - Configure linting/formatting, Prettier, and CI checks.
-   - Document environment setup, `.env` handling, and deployment strategy (local + cloud option).
+
+   - Add automated tests (backend + frontend), linting/formatting enforcement, and CI.
+   - Document environment setup, `.env` usage, and deployment playbooks.
 
 ## Phased Implementation Plan
-1. **Phase 1 – Backend & Auth Baseline**
-   - Scaffold FastAPI project, set up SQLite with SQLAlchemy or Tortoise ORM, and implement role-based JWT auth.
-   - Create initial API contracts for login, user approval, patient registration, queue retrieval, and status updates.
 
-2. **Phase 2 – Reception & Doctor Workflows**
-   - Connect React frontend to new APIs via React Query.
-   - Build live queue management and ensure doctor availability gating works end-to-end.
-   - Establish WebSocket channel for queue events consumed by both dashboard and clinic display.
+1. **Phase 1 – Backend & Auth Baseline** ✅ *Completed*
 
-3. **Phase 3 – Admin Console & Reporting**
-   - Deliver admin UI for doctor management and approval workflows.
-   - Implement reporting views with filters and exports, backed by analytics endpoints.
+   - FastAPI, SQLite models, JWT auth, approval workflow, and core queue/reporting endpoints are live.
+   - Follow-ups: add migrations and automated test coverage.
+2. **Phase 2 – Reception & Doctor Workflows** 
 
-4. **Phase 4 – Clinic Display & Announcements**
-   - Enable real-time display updates, announcements, and offline states.
-   - Polish UX, add accessible audio/visual cues, and support configuration options.
+   - Frontend is consuming live APIs; queue management, auto-assignment, and availability gating work end-to-end.
+   - **Completed this iteration:**
+     - Added doctor-scoped WebSocket endpoint with reconnect handling and wired the doctor dashboard to live updates.
+     - Extended FastAPI reception routes to support visit edits, cancellations, and recent history lookups.
+     - Updated queue broadcast logic to ensure the "current" patient is always maintained when visits change.
+   - **Still to finish in Phase 2:**
+     - Finalize reception UI for edit/cancel workflows, including duplicate guidance messaging and prior-visit surfacing.
+     - Add audit logging/analytics around reception edits and doctor status changes.
+     - Harden the realtime layer with connection health metrics and fallbacks where necessary.
+3. **Phase 3 – Admin Console & Reporting** ⚠️ *In Progress*
 
-5. **Phase 5 – Hardening & Launch Readiness**
-   - Write comprehensive tests, set up CI/CD, and document deployment.
-   - Optimize performance, add telemetry/logging, and finalize security reviews.
+   - Admin approvals and reporting dashboards exist, with drill-down views.
+   - Remaining: exports, broader account management, and pagination/retention policies.
+   - **Outstanding Phase 3 tasks:**
+     - Implement CSV/Excel export endpoints plus frontend download actions.
+     - Add account lifecycle controls (edit details, deactivate/reactivate users, manage doctor specialties).
+     - Introduce pagination, filtering, and retention policies for large report datasets.
+     - Document analytics usage guidelines and integrate scheduled export/report delivery if required.
+4. **Phase 4 – Clinic Display & Announcements** 🚧 *Partially Started*
+
+   - Real-time updates are live; next up are announcement cues, configurability, and offline states.
+5. **Phase 5 – Hardening & Launch Readiness** ⏳ *Not Started*
+
+   - Testing, CI/CD, documentation, observability, and security hardening still pending.
 
 ## Risks & Considerations
+
 - **Security:** Ensure password storage, session handling, and input validation meet medical data privacy expectations.
 - **Scalability:** Even with SQLite, design for potential migration to PostgreSQL if the clinic scales.
 - **Real-Time Reliability:** Decide between WebSockets, Server-Sent Events, or polling based on infrastructure constraints.
